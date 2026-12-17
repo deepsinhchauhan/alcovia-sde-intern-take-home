@@ -23,6 +23,9 @@ _STOPWORDS = {
     "we", "our", "you", "your", "they", "their", "to", "for", "of",
     "in", "on", "at", "with", "by", "from", "there", "if", "and",
     "or", "be", "get", "it", "this", "that", "about", "any", "into",
+    "many", "much", "times", "time", "often", "allowed", "possible",
+    "happens", "happen", "tell", "explain", "know", "please", "give",
+    "share", "details", "info", "information", "alcovia", "programme", "program",
 }
 
 _SYNONYM_MAP = {
@@ -37,6 +40,7 @@ _SYNONYM_MAP = {
     "holiday": "break",
     "holidays": "break",
     "vacation": "break",
+    "christmas": "break",
     "december": "break",
     "january": "break",
     "college": "university",

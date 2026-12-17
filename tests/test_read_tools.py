@@ -205,3 +205,25 @@ def test_faqs_latest_version_audience_gating_and_no_guessing() -> None:
     # Unanswerable query returns empty list rather than guessing
     unrelated = post_tool("search_faqs", "ST001", "teen", {"query": "school uniform dress code"})
     assert unrelated == {"ok": True, "data": {"results": []}}
+
+
+@pytest.mark.parametrize(
+    ("query", "expected_faq_id"),
+    [
+        ("how many times can I reschedule", "F017"),
+        ("winter break holidays", "F016"),
+        ("when are workshops held", "F009"),
+        ("can I switch my mentor", "F010"),
+        ("how often do parents get a progress report", "F007"),
+        ("is there a sibling discount", "F015"),
+        ("university applications", "F024"),
+        ("whatsapp support hours", "F022"),
+        ("pause the programme for exams", "F011"),
+    ],
+)
+def test_faq_paraphrase_recall(query: str, expected_faq_id: str) -> None:
+    res = post_tool("search_faqs", "P001", "parent", {"query": query})
+    assert res["ok"] is True
+    assert len(res["data"]["results"]) >= 1
+    assert res["data"]["results"][0]["faq_id"] == expected_faq_id
+
