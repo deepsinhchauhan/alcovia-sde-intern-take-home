@@ -284,3 +284,67 @@ def test_tools_catalog_and_envelope_errors() -> None:
     assert bad_payload.status_code == 200
     assert bad_payload.json()["ok"] is False
     assert bad_payload.json()["error"]["code"] == "invalid_request"
+
+    # Invalid raw JSON returns standard error envelope
+    raw_bad = client.post(
+        "/tools/list_students",
+        content="{not valid json",
+        headers={"Content-Type": "application/json"},
+    )
+    assert raw_bad.status_code == 200
+    assert raw_bad.json()["ok"] is False
+    assert raw_bad.json()["error"]["code"] == "invalid_request"
+
+
+def test_paused_student_and_winter_break_escape_and_no_pii_leak() -> None:
+    # ST015's S068 is initially on 2027-01-03 (winter break) -> can reschedule OUT to 2027-01-04
+    escape_ok = post_tool(
+        "reschedule_session",
+        "ST015",
+        "teen",
+        {"session_id": "S068", "new_datetime": "2027-01-04T18:30:00+05:30"},
+    )
+    assert escape_ok["ok"] is True
+    assert escape_ok["data"]["session"]["start"] == "2027-01-04T18:30:00+05:30"
+
+    # Exact 12-hour boundary from now (2026-12-21T10:00+05:30): 21:59 fails, 22:00 succeeds
+    too_soon = post_tool(
+        "reschedule_session",
+        "ST001",
+        "teen",
+        {"session_id": "S001", "new_datetime": "2026-12-21T21:59:59+05:30"},
+    )
+    assert too_soon["error"]["code"] == "invalid_request"
+
+    exact_12h = post_tool(
+        "reschedule_session",
+        "ST001",
+        "teen",
+        {"session_id": "S001", "new_datetime": "2026-12-21T22:00:00+05:30"},
+    )
+    assert exact_12h["ok"] is True
+
+    # Paused student ST013 cannot have a session rescheduled
+    store.sessions["S900"] = {
+        **store.sessions["S001"],
+        "session_id": "S900",
+        "student_id": "ST013",
+        "start": "2026-12-28T18:00:00+05:30",
+        "start_dt": store.sessions["S001"]["start_dt"].replace(day=28),
+        "status": "scheduled",
+    }
+    paused_res = post_tool(
+        "reschedule_session",
+        "ST013",
+        "teen",
+        {"session_id": "S900", "new_datetime": "2026-12-29T18:00:00+05:30"},
+    )
+    assert paused_res["error"]["code"] == "invalid_request"
+
+    # Verify no phone numbers or emails ever leak through list_students / list_sessions
+    for cid, role in [("C01", "coach"), ("C02", "coach"), ("C03", "coach")]:
+        ls = post_tool("list_students", cid, role, {})
+        dumped = json.dumps(ls)
+        assert "+91-" not in dumped
+        assert "@example.com" not in dumped
+
